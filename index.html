@@ -3,38 +3,120 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hello World</title>
+    <title>My Portfolio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            background-color: #f0f0f0;
-        }
-        .container {
-            text-align: center;
-            padding: 2rem;
-            background-color: white;
-            border-radius: 10px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        }
-        h1 {
-            color: #333;
-            margin-bottom: 1rem;
-        }
-        p {
-            color: #666;
-            font-size: 1.1rem;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; background-color: #f8f9fa; color: #333; }
+        .container { max-width: 900px; margin: 40px auto; padding: 20px; }
+        h1 { font-size: 3em; text-align: center; margin-bottom: 40px; }
+        .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .case-card { background-color: #fff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); padding: 20px; cursor: pointer; transition: transform 0.2s; }
+        .case-card:hover { transform: translateY(-5px); }
+        .case-card h3 { margin-top: 0; }
+        #modal { display: none; position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 1000px; border-radius: 8px; position: relative; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        #password-prompt { display: none; margin-top: 20px; }
+        #password-input { padding: 10px; width: 200px; }
+        #password-submit { padding: 10px; }
+        #case-iframe { width: 100%; height: 80vh; border: none; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Hello, World!</h1>
-        <p>Welcome to your first HTML page.</p>
+        <h1>My Portfolio</h1>
+        <h2>Public Cases</h2>
+        <div id="public-cases" class="case-grid"></div>
+        <h2>Private Cases</h2>
+        <div id="private-cases" class="case-grid"></div>
     </div>
+
+    <div id="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <div id="password-prompt">
+                <p>This case is encrypted. Please enter the password to view it.</p>
+                <input type="password" id="password-input" placeholder="Password">
+                <button id="password-submit">Unlock</button>
+            </div>
+            <iframe id="case-iframe"></iframe>
+        </div>
+    </div>
+
+    <script>
+        const publicCasesContainer = document.getElementById('public-cases');
+        const privateCasesContainer = document.getElementById('private-cases');
+        const modal = document.getElementById('modal');
+        const closeModal = document.querySelector('.close');
+        const passwordPrompt = document.getElementById('password-prompt');
+        const passwordInput = document.getElementById('password-input');
+        const passwordSubmit = document.getElementById('password-submit');
+        const caseIframe = document.getElementById('case-iframe');
+
+        const publicCases = ['public_case_1.html'];
+        const encryptedCases = ['private_case_1.html.enc'];
+
+        function displayCases(container, cases, isPrivate) {
+            cases.forEach(caseFile => {
+                const caseCard = document.createElement('div');
+                caseCard.className = 'case-card';
+                caseCard.innerHTML = `<h3>${caseFile.replace('.html', '').replace('.enc', '').replace(/_/g, ' ')}</h3>`;
+                caseCard.addEventListener('click', () => openCase(caseFile, isPrivate));
+                container.appendChild(caseCard);
+            });
+        }
+
+        displayCases(publicCasesContainer, publicCases, false);
+        displayCases(privateCasesContainer, encryptedCases, true);
+
+        closeModal.onclick = () => modal.style.display = 'none';
+        window.onclick = (event) => {
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        };
+
+        let currentCaseToUnlock = null;
+
+        function openCase(caseFile, isPrivate) {
+            modal.style.display = 'block';
+            if (isPrivate) {
+                passwordPrompt.style.display = 'block';
+                caseIframe.style.display = 'none';
+                currentCaseToUnlock = caseFile;
+            } else {
+                passwordPrompt.style.display = 'none';
+                caseIframe.style.display = 'block';
+                caseIframe.src = `public_cases/${caseFile}`;
+            }
+        }
+
+        passwordSubmit.onclick = () => {
+            const password = passwordInput.value;
+            if (!password || !currentCaseToUnlock) return;
+
+            fetch(`encrypted_cases/${currentCaseToUnlock}`)
+                .then(response => response.text())
+                .then(encryptedContent => {
+                    try {
+                        const decrypted = CryptoJS.AES.decrypt(encryptedContent, password);
+                        const decryptedHtml = decrypted.toString(CryptoJS.enc.Utf8);
+                        if (decryptedHtml) {
+                            caseIframe.srcdoc = decryptedHtml;
+                            passwordPrompt.style.display = 'none';
+                            caseIframe.style.display = 'block';
+                        } else {
+                            alert('Wrong password or corrupted file.');
+                        }
+                    } catch (e) {
+                        alert('Wrong password or corrupted file.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching or decrypting case:', error);
+                    alert('Could not load the case.');
+                });
+        };
+    </script>
 </body>
 </html>
